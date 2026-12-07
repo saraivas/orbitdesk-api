@@ -4,6 +4,11 @@
 
 Accepted
 
+**Update:** ADR 0009 replaces direct adds with pending invitations, and
+`POST /members` is gone. Invitations close the leak through adding members.
+They do not close every way to learn whether an email is registered:
+registration still answers `400` for a taken email.
+
 ## Context
 
 ADR 0002 fixed the roles and their permissions (`member.invite`,

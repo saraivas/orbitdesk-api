@@ -24,6 +24,8 @@ from app.core.security import (
 )
 from app.models.organization import Organization
 from app.models.membership import Membership, MembershipRole
+from app.models.invitation import Invitation
+from app.routers.invitations import accept_invitation, pending_for
 from app.schemas.organization import UserRegisterWithOrg, RegisterResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -58,6 +60,11 @@ def register(user_data: UserRegisterWithOrg, db: Session = Depends(get_db)):
         role=MembershipRole.owner,
     )
     db.add(membership)
+
+    # Invitations sent before this account existed become memberships now, in
+    # the same transaction (ADR 0009).
+    for invitation in pending_for(db, new_user.email).with_for_update(of=Invitation).all():
+        accept_invitation(db, invitation, new_user)
 
     db.commit()
     db.refresh(new_user)

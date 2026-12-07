@@ -13,14 +13,19 @@ def register_and_login(client, email="owner@example.com", password="senha123", o
 
 
 def join_as(client, owner, role, email):
-    """Register another user and add them to `owner`'s organization with `role`.
+    """Invite an email to `owner`'s organization with `role`, then register it.
 
-    Returns a session dict scoped to `owner`'s organization.
+    Registration turns the invitation into a membership (ADR 0009). Returns a
+    session dict scoped to `owner`'s organization.
     """
+    response = invite(client, owner, email, role.value)
+    assert response.status_code == 202, response.text
     other = register_and_login(client, email=email, org=f"{email} org")
-    response = client.post("/members", json={"email": email, "role": role.value}, headers=headers(owner))
-    assert response.status_code == 201, response.text
     return {**other, "org_id": owner["org_id"]}
+
+
+def invite(client, actor, email, role="member"):
+    return client.post("/invitations", json={"email": email, "role": role}, headers=headers(actor))
 
 
 def headers(session, access=None):
