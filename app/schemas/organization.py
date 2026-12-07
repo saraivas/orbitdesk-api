@@ -2,10 +2,11 @@ import uuid
 from pydantic import BaseModel, EmailStr, field_validator, ConfigDict
 
 from app.models.membership import MembershipRole
+from app.schemas.user import Email
 
 
 class UserRegisterWithOrg(BaseModel):
-    email: EmailStr
+    email: Email
     password: str
     organization_name: str
 
