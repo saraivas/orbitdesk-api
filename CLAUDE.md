@@ -120,9 +120,9 @@ filters by `status`, `assignee` and `created_by` (a UUID or `me`); the filters
 only narrow `visible_tasks`, the `total` counts filtered tasks, and an unknown
 user is an empty list. `ix_tasks_org_created` and `ix_tasks_org_status_created`
 serve the list order and the status filter (ADR 0008). `/members` lists,
-changes roles and removes members, and lets a member leave; an admin manages only `member`, and the
-last owner can never be demoted or removed (`SELECT ... FOR UPDATE`, ADR
-0005). Removing a member deletes their assignments in that organization.
+changes roles and removes members, and lets a member leave; an admin manages
+only `member`, and the last owner can never be demoted or removed
+(`SELECT ... FOR UPDATE`, ADR 0005). Removing a member deletes their assignments in that organization.
 `PATCH /tasks/{id}` (title, description, status; omitted fields unchanged) and
 `DELETE /tasks/{id}` (hard delete, with its assignments) check visibility
 first (`404`), then edit rights: owner, creator or assignee (`403`); deleting

@@ -36,6 +36,10 @@ def accept_invitation(db: Session, invitation: Invitation, user: User) -> None:
 
     The caller loads the invitation with FOR UPDATE, so a second accept waits,
     then finds it no longer pending (ADR 0009).
+
+    On a 409 it rolls back the whole transaction, including the caller's own
+    pending work. Registration can call it only because a brand-new user
+    cannot already be a member.
     """
     invitation.status = InvitationStatus.accepted
     membership = Membership(user_id=user.id, organization_id=invitation.organization_id, role=invitation.role)

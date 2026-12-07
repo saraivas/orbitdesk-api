@@ -61,6 +61,15 @@ def test_who_can_invite_which_role(client, owner, actor, role, expected):
     assert invite(client, sessions[actor], "new@example.com", role).status_code == expected
 
 
+def test_an_invitation_without_a_role_grants_the_least_one(client, owner):
+    response = client.post("/invitations", json={"email": "new@example.com"}, headers=headers(owner))
+    assert response.status_code == 202
+
+    new = register_and_login(client, email="new@example.com", org="Own")
+
+    assert ("Acme", "member") in my_orgs(client, new)
+
+
 def test_one_pending_invitation_per_email_but_an_accepted_one_does_not_block_another(client, owner):
     user = register_and_login(client, email="u@example.com", org="Own")
     assert invite(client, owner, "u@example.com").status_code == 202
