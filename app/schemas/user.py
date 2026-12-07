@@ -1,9 +1,15 @@
 import uuid
-from pydantic import BaseModel, ConfigDict, EmailStr
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr
+
+# Emails are stored and compared in lower case, so one address is one account
+# and one invitee whatever its spelling.
+Email = Annotated[EmailStr, AfterValidator(str.lower)]
 
 
 class UserCreate(BaseModel):
-    email: EmailStr
+    email: Email
     password: str
 
 

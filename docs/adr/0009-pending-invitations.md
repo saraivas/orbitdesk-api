@@ -4,6 +4,11 @@
 
 Accepted
 
+**Update:** accounts were not lower-cased. `Foo@x.com` and `foo@x.com` could
+be two accounts, and the first to register took an invitation sent to that
+address. Registration and login now lower-case emails too (one `Email` type
+in `app/schemas/user.py`), and a migration lower-cases existing users.
+
 ## Context
 
 `POST /members` added an existing account at once and answered `404` for an

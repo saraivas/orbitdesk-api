@@ -1,13 +1,14 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
 
 from app.models.membership import MembershipRole
+from app.schemas.user import Email
 
 
 class InvitationCreate(BaseModel):
-    email: EmailStr
+    email: Email
     role: MembershipRole = MembershipRole.member
 
 

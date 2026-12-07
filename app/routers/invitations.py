@@ -24,7 +24,7 @@ def pending_for(db: Session, email: str):
         db.query(Invitation)
         .join(Organization, Organization.id == Invitation.organization_id)
         .filter(
-            Invitation.email == email.lower(),
+            Invitation.email == email,
             Invitation.status == InvitationStatus.pending,
             Organization.deleted_at.is_(None),
         )
@@ -70,7 +70,7 @@ def create_invitation(
 
     invitation = Invitation(
         organization_id=actor.organization_id,
-        email=data.email.lower(),
+        email=data.email,
         role=data.role,
         invited_by=actor.user_id,
     )

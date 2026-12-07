@@ -143,7 +143,9 @@ when `confirm_name` repeats its name exactly (else `422`): it sets
 answers the same `403` as for an unknown one, and `GET /organizations` leaves
 them out (ADR 0007).
 
-Members join through invitations (ADR 0009). `POST /invitations` answers the
+Emails are lower-cased on the way in (the `Email` type in
+`app/schemas/user.py`), so registration, login and invitations treat any
+spelling of an address as one. Members join through invitations (ADR 0009). `POST /invitations` answers the
 same `202` whether the email has an account or not (owner any role, admin only
 `member`; one pending invitation per email and organization, else `409`).
 Registering an invited email turns its pending invitations into memberships;
