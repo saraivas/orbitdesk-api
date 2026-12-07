@@ -6,11 +6,6 @@ from pydantic import BaseModel, EmailStr
 from app.models.membership import MembershipRole
 
 
-class MemberAdd(BaseModel):
-    email: EmailStr
-    role: MembershipRole = MembershipRole.member
-
-
 class MemberRoleUpdate(BaseModel):
     role: MembershipRole
 

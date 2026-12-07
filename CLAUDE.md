@@ -56,7 +56,8 @@ otherwise.
 
 - `app/main.py` creates the app and includes the routers.
 - `app/routers/auth.py`, `app/routers/tasks.py`, `app/routers/members.py`,
-  `app/routers/organizations.py` hold the endpoints.
+  `app/routers/organizations.py`, `app/routers/invitations.py` hold the
+  endpoints.
 - `app/deps.py` has `get_current_user`, `get_current_membership` (reads the
   `X-Organization-Id` header, see ADR 0001) and `require_permission`.
 - `app/core/permissions.py` maps roles to permission strings (ADR 0002).
@@ -119,8 +120,7 @@ filters by `status`, `assignee` and `created_by` (a UUID or `me`); the filters
 only narrow `visible_tasks`, the `total` counts filtered tasks, and an unknown
 user is an empty list. `ix_tasks_org_created` and `ix_tasks_org_status_created`
 serve the list order and the status filter (ADR 0008). `/members` lists,
-adds (auto-accept, existing accounts only), changes roles and removes
-members, and lets a member leave; an admin manages only `member`, and the
+changes roles and removes members, and lets a member leave; an admin manages only `member`, and the
 last owner can never be demoted or removed (`SELECT ... FOR UPDATE`, ADR
 0005). Removing a member deletes their assignments in that organization.
 `PATCH /tasks/{id}` (title, description, status; omitted fields unchanged) and
@@ -143,9 +143,18 @@ when `confirm_name` repeats its name exactly (else `422`): it sets
 answers the same `403` as for an unknown one, and `GET /organizations` leaves
 them out (ADR 0007).
 
-Not implemented yet, so it must not be described as existing: pending
-invitations, invitation emails, restoring or hard-deleting an organization,
-a README, rate limiting, caching, background jobs and deployment.
+Members join through invitations (ADR 0009). `POST /invitations` answers the
+same `202` whether the email has an account or not (owner any role, admin only
+`member`; one pending invitation per email and organization, else `409`).
+Registering an invited email turns its pending invitations into memberships;
+an existing account lists them with `GET /invitations/mine` and accepts one
+with `POST /invitations/{id}/accept`. Invitations from deleted organizations
+are ignored.
+
+Not implemented yet, so it must not be described as existing: declining,
+revoking, listing or expiring invitations, invitation emails, email
+verification, restoring or hard-deleting an organization, a README, rate
+limiting, caching, background jobs and deployment.
 
 ## Known limitations
 
@@ -167,6 +176,8 @@ a README, rate limiting, caching, background jobs and deployment.
   `organizations` or tenant data without that dependency must filter
   `deleted_at`. Deleted data is never erased, so an erasure request
   (LGPD/GDPR) cannot be met yet.
-- Adding a member with an email that has no account is a `404`, so anyone can
-  learn whether an email is registered (ADR 0005). Pending invitations would
-  close this.
+- Registration answers `400 Email already registered`, so anyone can learn
+  whether an email has an account (ADR 0009). Email verification would close
+  this.
+- Emails are never verified, so an invitation goes to whoever registers or
+  owns an account with that address (ADR 0009).

@@ -11,11 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from app.db.errors import violates
 from app.routers.members import count_owners_for_update
 from tests.conftest import TestingSessionLocal
-from tests.helpers import create_task, headers, join_as, register_and_login
-
-
-def add(client, actor, email, role="member"):
-    return client.post("/members", json={"email": email, "role": role}, headers=headers(actor))
+from tests.helpers import create_task, headers, invite, join_as, register_and_login
 
 
 def set_role(client, actor, target, role):
@@ -36,7 +32,7 @@ def org(client):
     }
 
 
-# --- listing and adding -------------------------------------------------------
+# --- listing ----------------------------------------------------------
 
 def test_any_member_lists_the_members_of_their_organization_only(client, org):
     register_and_login(client, email="b@example.com", org="B")
@@ -49,19 +45,6 @@ def test_any_member_lists_the_members_of_their_organization_only(client, org):
         ("admin@example.com", "admin"),
         ("member@example.com", "member"),
     }
-
-
-def test_an_added_user_can_work_in_the_organization_at_once(client, org):
-    new = register_and_login(client, email="new@example.com", org="Own")
-
-    assert add(client, org["owner"], "new@example.com").status_code == 201
-    # Auto-accept: no invitation step, the membership exists right away.
-    assert create_task(client, {**new, "org_id": org["owner"]["org_id"]}).status_code == 201
-
-
-def test_adding_an_unknown_email_or_an_existing_member_is_refused(client, org):
-    assert add(client, org["owner"], "nobody@example.com").status_code == 404
-    assert add(client, org["owner"], "member@example.com").status_code == 409
 
 
 def test_only_the_membership_constraint_counts_as_already_a_member(db_session, org):
@@ -78,23 +61,6 @@ def test_only_the_membership_constraint_counts_as_already_a_member(db_session, o
     assert violates(integrity_error(uuid.UUID(org["member"]["user_id"])), "uq_user_organization")
     # A foreign key failure is not a duplicate.
     assert not violates(integrity_error(uuid.uuid4()), "uq_user_organization")
-
-
-@pytest.mark.parametrize(
-    "actor, role, expected",
-    [
-        ("owner", "owner", 201),
-        ("owner", "admin", 201),
-        ("admin", "member", 201),
-        ("admin", "admin", 403),  # nobody grants a role at or above their own, except the owner
-        ("admin", "owner", 403),
-        ("member", "member", 403),
-    ],
-)
-def test_who_can_add_which_role(client, org, actor, role, expected):
-    register_and_login(client, email="new@example.com", org="Own")
-
-    assert add(client, org[actor], "new@example.com", role).status_code == expected
 
 
 # --- changing roles -----------------------------------------------------------
@@ -146,7 +112,10 @@ def test_a_removed_member_loses_access_on_the_next_request(client, org):
 def test_removing_a_member_deletes_their_assignments_in_that_organization_only(client, db_session, org):
     member_id = uuid.UUID(org["member"]["user_id"])
     other = register_and_login(client, email="b@example.com", org="B")
-    add(client, other, "member@example.com")
+    assert invite(client, other, "member@example.com").status_code == 202
+    auth = {"Authorization": f"Bearer {org['member']['access']}"}
+    [pending] = client.get("/invitations/mine", headers=auth).json()
+    assert client.post(f"/invitations/{pending['id']}/accept", headers=auth).status_code == 204
     for owner in (org["owner"], other):
         task_id = create_task(client, owner, type="confidential").json()["id"]
         assigned = client.post(f"/tasks/{task_id}/assignees", json={"user_id": str(member_id)},

@@ -1,7 +1,7 @@
 import redis
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
-from app.routers import auth, members, organizations, tasks
+from app.routers import auth, invitations, members, organizations, tasks
 
 app = FastAPI(title="Orbitdesk API")
 
@@ -24,3 +24,4 @@ app.include_router(auth.router)
 app.include_router(tasks.router)
 app.include_router(members.router)
 app.include_router(organizations.router)
+app.include_router(invitations.router)

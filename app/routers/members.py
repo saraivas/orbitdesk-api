@@ -2,19 +2,17 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit
 from app.core.permissions import has_permission
-from app.db.errors import violates
 from app.db.session import get_db
 from app.deps import get_current_membership, require_permission
 from app.models.membership import Membership, MembershipRole
 from app.models.task import Task
 from app.models.task_assignment import TaskAssignment
 from app.models.user import User
-from app.schemas.member import MemberAdd, MemberResponse, MemberRoleUpdate
+from app.schemas.member import MemberResponse, MemberRoleUpdate
 
 router = APIRouter(prefix="/members", tags=["members"])
 
@@ -84,38 +82,6 @@ def list_members(
         .all()
     )
     return [to_response(m, email) for m, email in rows]
-
-
-@router.post("", response_model=MemberResponse, status_code=status.HTTP_201_CREATED)
-def add_member(
-    data: MemberAdd,
-    db: Session = Depends(get_db),
-    actor: Membership = Depends(require_permission("member.invite")),
-):
-    if not can_manage(actor, data.role):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot grant this role")
-
-    user = db.query(User).filter(User.email == data.email).first()
-    if user is None:
-        # Known limitation: this tells the caller the email has no account (ADR 0005).
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-
-    # Auto-accept: no invitation step, the membership exists at once.
-    new = Membership(user_id=user.id, organization_id=actor.organization_id, role=data.role)
-    db.add(new)
-    try:
-        db.flush()
-    except IntegrityError as error:
-        # uq_user_organization decides, not a read before the insert: two
-        # concurrent adds would both pass such a read (ADR 0005).
-        db.rollback()
-        if not violates(error, "uq_user_organization"):
-            raise  # any other integrity error is unexpected: let it be a 500
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Already a member")
-    record_audit(db, actor, "member.invited", "member", user.id, {"role": data.role.value})
-    db.commit()
-    db.refresh(new)
-    return to_response(new, user.email)
 
 
 @router.patch("/{user_id}", response_model=MemberResponse)
